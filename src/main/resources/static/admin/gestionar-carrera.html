@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestionar carrera</title>
+    <link rel="stylesheet" href="/apuesta.css">
+    <script type="module" src="/CommandDispatcher.js"></script>
+    <style>
+        .gestion-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            margin-bottom: 16px;
+            border-radius: 8px;
+            background: #17395f;
+            color: #fff;
+            padding: 18px 20px;
+        }
+
+        .gestion-carrera {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .numero-carrera {
+            display: grid;
+            place-items: center;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            background: #5b7897;
+            font-size: 20px;
+            font-weight: 700;
+        }
+
+        .gestion-carrera h2,
+        .gestion-carrera p,
+        .gestion-total p,
+        .gestion-total strong {
+            margin: 0;
+        }
+
+        .estado-carrera {
+            display: inline-block;
+            margin-top: 6px;
+            border-radius: 999px;
+            background: #e0f2fe;
+            color: #075985;
+            padding: 3px 10px;
+            font-size: 12px;
+            font-weight: 700;
+        }
+
+        .gestion-total {
+            text-align: right;
+        }
+
+        .gestion-total p {
+            font-size: 11px;
+            text-transform: uppercase;
+            opacity: .8;
+        }
+
+        .gestion-total strong {
+            font-size: 18px;
+        }
+
+        .acciones-carrera {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+
+        .acciones-carrera button {
+            min-height: 32px;
+            font-size: 12px;
+        }
+
+        .btn-secundario {
+            background: #111827;
+            border-color: #111827;
+        }
+
+        .btn-exito {
+            background: #059669;
+            border-color: #059669;
+        }
+
+        .btn-alerta {
+            background: #f59e0b;
+            border-color: #f59e0b;
+            color: #111827;
+        }
+
+        .finalizar-panel {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+            border: 1px solid #f59e0b;
+            border-radius: 8px;
+            padding: 12px;
+            background: #fffbeb;
+            margin-bottom: 18px;
+        }
+
+        .finalizar-panel select {
+            min-height: 36px;
+            min-width: 220px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            padding: 6px 10px;
+        }
+
+        .ayuda {
+            color: #6b7280;
+            font-size: 12px;
+        }
+
+        .monto-verde {
+            color: #047857;
+            font-weight: 700;
+        }
+
+        @media (max-width: 700px) {
+            .gestion-header {
+                align-items: flex-start;
+                flex-direction: column;
+            }
+
+            .gestion-total {
+                text-align: left;
+            }
+        }
+    </style>
+</head>
+<body>
+    <script src="/utilesVista.js"></script>
+
+    <div class="container">
+        <div id="detalleCarrera"></div>
+
+        <div class="acciones-carrera">
+            <button id="btnVolver" class="btn-secundario" type="button">Volver al tablero</button>
+            <button id="btnAbrir" class="btn-exito" type="button">Abrir carrera</button>
+            <button id="btnCerrar" class="btn-alerta" type="button">Cerrar carrera</button>
+        </div>
+
+        <div class="finalizar-panel">
+            <label for="caballoGanador">Seleccionar caballo ganador:</label>
+            <select id="caballoGanador">
+                <option value="">-- Elegir caballo --</option>
+            </select>
+            <button id="btnFinalizar" type="button">Finalizar carrera y pagar</button>
+            <span class="ayuda">Esta accion pagara automaticamente a todos los jugadores que apostaron al ganador.</span>
+        </div>
+
+        <h3>Caballos participantes</h3>
+        <div id="tablaCaballos"></div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const detalleCarrera = document.getElementById('detalleCarrera');
+            const tablaCaballos = document.getElementById('tablaCaballos');
+            const caballoGanador = document.getElementById('caballoGanador');
+            const btnVolver = document.getElementById('btnVolver');
+            const btnAbrir = document.getElementById('btnAbrir');
+            const btnCerrar = document.getElementById('btnCerrar');
+            const btnFinalizar = document.getElementById('btnFinalizar');
+
+            const vistaGestion = CommandDispatcher.registerView('GestionCarrera', {
+                onException: async (msg) => await mostrarMensaje(msg),
+                onError: async (status, text) => await mostrarMensaje('Error ' + status + ': ' + text)
+            });
+
+            vistaGestion.handler('mostrarGestionCarrera', (carrera) => {
+                renderizarCarrera(carrera);
+            });
+
+            vistaGestion.handler('mensaje', async (mensaje) => await mostrarMensaje(mensaje));
+
+            vistaGestion.handler('usuarioNoAutenticado', (urlDestino) => {
+                window.location.href = '/' + urlDestino;
+            });
+
+            CommandDispatcher.startView(vistaGestion);
+
+            btnVolver.addEventListener('click', () => {
+                window.location.href = '/admin/tablero-administrador.html';
+            });
+
+            btnAbrir.addEventListener('click', () => {
+                CommandDispatcher.submit('/admin/apuestas/carreras/gestion/abrir', {});
+            });
+
+            btnCerrar.addEventListener('click', () => {
+                CommandDispatcher.submit('/admin/apuestas/carreras/gestion/cerrar', {});
+            });
+
+            btnFinalizar.addEventListener('click', () => {
+                const nroCaballoGanador = caballoGanador.value;
+                if (!nroCaballoGanador) {
+                    mostrarMensaje('Debe indicar el caballo ganador de la carrera');
+                    return;
+                }
+                CommandDispatcher.submit('/admin/apuestas/carreras/gestion/finalizar', { nroCaballoGanador });
+            });
+
+            const recargarGestion = () => {
+                CommandDispatcher.submit('/admin/apuestas/carreras/gestion', {}, 'GET');
+            };
+
+            recargarGestion();
+
+            function renderizarCarrera(carrera) {
+                detalleCarrera.innerHTML = crearEncabezado(carrera);
+                tablaCaballos.innerHTML = crearTablaCaballos(carrera.caballos || []);
+                cargarCaballosGanador(carrera.caballos || []);
+                actualizarBotones(carrera.estado);
+            }
+
+            function crearEncabezado(carrera) {
+                let html = '<section class="gestion-header">';
+                html += '<div class="gestion-carrera">';
+                html += '<div class="numero-carrera">' + carrera.numero + '</div>';
+                html += '<div>';
+                html += '<h2>' + carrera.nombre + '</h2>';
+                html += '<p><span class="estado-carrera">' + carrera.estado + '</span></p>';
+                html += '</div>';
+                html += '</div>';
+                html += '<div class="gestion-total">';
+                html += '<p>Total apostado</p>';
+                html += '<strong>' + formatearMonto(carrera.totalApostado) + '</strong>';
+                html += '</div>';
+                html += '</section>';
+                return html;
+            }
+
+            function crearTablaCaballos(caballos) {
+                if (!Array.isArray(caballos) || caballos.length === 0) {
+                    return '<p>No hay caballos participantes.</p>';
+                }
+
+                let html = '<table><thead><tr>';
+                html += '<th>Nro.</th>';
+                html += '<th>Nombre del caballo</th>';
+                html += '<th>Dividendo actual</th>';
+                html += '<th>Total apostado</th>';
+                html += '<th>Cantidad de apuestas</th>';
+                html += '</tr></thead><tbody>';
+
+                caballos.forEach(caballo => {
+                    html += '<tr>';
+                    html += '<td>' + caballo.numero + '</td>';
+                    html += '<td>' + caballo.nombre + '</td>';
+                    html += '<td>' + formatearDividendo(caballo.dividendoActual) + '</td>';
+                    html += '<td class="monto-verde">' + formatearMonto(caballo.totalApostado) + '</td>';
+                    html += '<td>' + caballo.cantidadApuestas + '</td>';
+                    html += '</tr>';
+                });
+
+                html += '</tbody></table>';
+                return html;
+            }
+
+            function cargarCaballosGanador(caballos) {
+                caballoGanador.innerHTML = '<option value="">-- Elegir caballo --</option>';
+                caballos.forEach(caballo => {
+                    const option = document.createElement('option');
+                    option.value = caballo.numero;
+                    option.textContent = caballo.numero + ' - ' + caballo.nombre;
+                    caballoGanador.appendChild(option);
+                });
+            }
+
+            function actualizarBotones(estado) {
+                caballoGanador.disabled = estado !== 'CERRADA';
+            }
+
+            const eventosApuestas = new EventSource('/apuestas/eventos');
+            eventosApuestas.addEventListener('apuestas', recargarGestion);
+            window.addEventListener('beforeunload', () => eventosApuestas.close());
+        });
+
+        function formatearMonto(valor) {
+            return '$' + Number(valor || 0).toLocaleString('es-UY');
+        }
+
+        function formatearDividendo(valor) {
+            const numero = Number(valor || 0);
+            return numero > 1 ? numero.toFixed(2) : 'S/E';
+        }
+    </script>
+</body>
+</html>

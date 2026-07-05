@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MalaPATA - Confirmar apuesta</title>
+    <script type="module" src="/CommandDispatcher.js"></script>
+    <style>
+        :root {
+            color-scheme: dark;
+            --bg: #0c1118;
+            --panel: #182334;
+            --panel-2: #111821;
+            --line: #2b3a50;
+            --muted: #91a1b5;
+            --text: #eef4ff;
+            --accent: #f4c430;
+            --ok: #31d873;
+            --danger: #d84a4a;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            display: grid;
+            place-items: center;
+            padding: 28px;
+            background: var(--bg);
+            color: var(--text);
+            font-family: Arial, Helvetica, sans-serif;
+        }
+
+        .confirm-card {
+            width: min(680px, 100%);
+            background: var(--panel);
+            border: 1px solid var(--line);
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 18px 40px rgba(0, 0, 0, 0.32);
+        }
+
+        .confirm-head {
+            padding: 24px 30px;
+            background: #173050;
+        }
+
+        .confirm-head h1 {
+            margin: 0 0 6px;
+            color: var(--accent);
+            font-size: 22px;
+        }
+
+        .confirm-head p {
+            margin: 0;
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        .confirm-body {
+            padding: 30px;
+        }
+
+        .details,
+        .password-box {
+            background: var(--panel-2);
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            padding: 18px 22px;
+        }
+
+        .row {
+            display: flex;
+            justify-content: space-between;
+            gap: 16px;
+            padding: 11px 0;
+            border-bottom: 1px solid #223047;
+            color: var(--muted);
+            font-size: 14px;
+        }
+
+        .row:last-child {
+            border-bottom: 0;
+        }
+
+        .value {
+            color: var(--text);
+            font-weight: 800;
+            text-align: right;
+        }
+
+        .money {
+            color: var(--accent);
+        }
+
+        .type-pill {
+            display: inline-flex;
+            align-items: center;
+            min-height: 24px;
+            padding: 2px 10px;
+            border-radius: 999px;
+            color: #111820;
+            background: var(--accent);
+            font-size: 12px;
+            font-weight: 800;
+        }
+
+        .potential {
+            margin: 24px 0;
+            border: 1px solid #246442;
+            background: #153427;
+            border-radius: 8px;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .potential span {
+            display: block;
+            color: var(--muted);
+            font-size: 12px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+        }
+
+        .potential strong {
+            display: block;
+            margin-top: 8px;
+            color: var(--ok);
+            font-size: 34px;
+        }
+
+        .potential small {
+            color: var(--muted);
+        }
+
+        .password-box h2 {
+            margin: 0 0 14px;
+            color: var(--muted);
+            font-size: 13px;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        input {
+            width: 100%;
+            min-height: 42px;
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            padding: 8px 12px;
+            color: var(--text);
+            background: #0e151e;
+        }
+
+        .actions {
+            display: grid;
+            gap: 12px;
+            margin-top: 24px;
+        }
+
+        button {
+            min-height: 48px;
+            border: 1px solid transparent;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 800;
+        }
+
+        .confirm-btn {
+            color: #111820;
+            background: var(--accent);
+        }
+
+        .discard-btn {
+            color: var(--text);
+            background: transparent;
+            border-color: var(--line);
+        }
+
+        .discard-btn:hover {
+            border-color: var(--danger);
+            color: #ffd7d7;
+        }
+    </style>
+</head>
+<body>
+    <script src="/utilesVista.js"></script>
+
+    <main class="confirm-card">
+        <header class="confirm-head">
+            <h1>Confirmar Apuesta</h1>
+            <p>Revisa los detalles antes de confirmar. Esta operacion descontara el monto de tu saldo.</p>
+        </header>
+
+        <section class="confirm-body">
+            <div class="details">
+                <div class="row">
+                    <span>Nro. de Carrera</span>
+                    <strong id="carrera" class="value">-</strong>
+                </div>
+                <div class="row">
+                    <span>Caballo</span>
+                    <strong id="caballo" class="value">-</strong>
+                </div>
+                <div class="row">
+                    <span>Tipo de Apuesta</span>
+                    <strong class="value"><span id="tipoApuesta" class="type-pill">Simple</span></strong>
+                </div>
+                <div class="row">
+                    <span>Dividendo Actual</span>
+                    <strong id="dividendo" class="value money">0.00</strong>
+                </div>
+                <div class="row">
+                    <span>Monto Apostado</span>
+                    <strong id="montoApostado" class="value money">$0</strong>
+                </div>
+                <div class="row">
+                    <span>Monto a debitar del saldo</span>
+                    <strong id="montoDebitar" class="value money">$0</strong>
+                </div>
+            </div>
+
+            <div class="potential">
+                <span>Cobrarias si el caballo gana</span>
+                <strong id="montoPotencial">$0</strong>
+                <small>Calculo realizado en base al dividendo actual. El monto final puede variar.</small>
+            </div>
+
+            <form id="formConfirmar" class="password-box" onsubmit="confirmarApuesta(event)">
+                <h2>Ingresar contrasena</h2>
+                <label for="contrasenia">Contrasena</label>
+                <input id="contrasenia" name="contrasenia" type="password" autocomplete="current-password" required>
+
+                <div class="actions">
+                    <button class="confirm-btn" type="submit">Confirmar Apuesta</button>
+                    <button class="discard-btn" type="button" onclick="descartarApuesta()">Descartar Apuesta</button>
+                </div>
+            </form>
+        </section>
+    </main>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const vistaConfirmar = CommandDispatcher.registerView('ConfirmarApuesta', {
+                onException: async (msg) => await mostrarMensaje(msg),
+                onError: async (status, text) => await mostrarMensaje('Error ' + status + ': ' + text)
+            });
+
+            vistaConfirmar.handler('mostrarApuestaEnCurso', mostrarApuesta);
+            vistaConfirmar.handler('apuestaConfirmada', (urlDestino) => window.location.href = '/' + urlDestino);
+            vistaConfirmar.handler('apuestaDescartada', (urlDestino) => window.location.href = '/' + urlDestino);
+
+            CommandDispatcher.startView(vistaConfirmar);
+            CommandDispatcher.submit('/jugador/apuestas/confirmacion', {}, 'GET');
+        });
+
+        function mostrarApuesta(apuesta) {
+            document.getElementById('carrera').textContent = apuesta.numeroCarrera + ' - ' + apuesta.nombreCarrera;
+            document.getElementById('caballo').textContent = 'Nro. ' + apuesta.numeroCaballo + ' - ' + apuesta.nombreCaballo;
+            document.getElementById('tipoApuesta').textContent = apuesta.tipoApuesta;
+            document.getElementById('dividendo').textContent = formatearDividendo(apuesta.dividendoActual);
+            document.getElementById('montoApostado').textContent = formatearMonto(apuesta.montoApostado);
+            document.getElementById('montoDebitar').textContent = formatearMonto(apuesta.montoDebitar);
+            document.getElementById('montoPotencial').textContent = formatearMonto(apuesta.montoPotencial);
+        }
+
+        function confirmarApuesta(event) {
+            event.preventDefault();
+            CommandDispatcher.submit('/jugador/apuestas/confirmar', serializarFormulario('formConfirmar'));
+        }
+
+        function descartarApuesta() {
+            CommandDispatcher.submit('/jugador/apuestas/descartar', {});
+        }
+
+        function formatearMonto(valor) {
+            return '$' + Number(valor || 0).toLocaleString('es-UY');
+        }
+
+        function formatearDividendo(valor) {
+            const numero = Number(valor || 0);
+            return numero > 1 ? numero.toFixed(2) : 'S/E';
+        }
+    </script>
+</body>
+</html>

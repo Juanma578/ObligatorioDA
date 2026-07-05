@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tablero administrador</title>
+    <link rel="stylesheet" href="/apuesta.css">
+    <script type="module" src="/CommandDispatcher.js"></script>
+</head>
+<body>
+    <script src="/utilesVista.js"></script>
+
+    <div class="container">
+        <h2>Tablero de control del administrador</h2>
+
+        <div class="form-group">
+            <label for="fechaJornadaInput">Jornada</label>
+            <input id="fechaJornadaInput" type="date">
+            <button id="btnBuscarJornada" type="button">Buscar</button>
+            <button id="btnActualizar" type="button">Actualizar</button>
+            <button id="btnSalir" type="button">Salir</button>
+        </div>
+
+        <h3 id="fechaJornada"></h3>
+
+        <section class="resumen-tablero">
+            <div>
+                <span>Total apostado</span>
+                <strong id="totalApostado">$0</strong>
+            </div>
+            <div>
+                <span>Total pagado</span>
+                <strong id="totalPagado">$0</strong>
+            </div>
+            <div>
+                <span>Comisiones</span>
+                <strong id="comisiones">$0</strong>
+            </div>
+            <div>
+                <span>Balance general</span>
+                <strong id="balanceGeneral">$0</strong>
+            </div>
+            <div>
+                <span>Carreras totales</span>
+                <strong id="carrerasTotales">0</strong>
+            </div>
+            <div>
+                <span>Finalizadas</span>
+                <strong id="carrerasFinalizadas">0</strong>
+            </div>
+            <div>
+                <span>Faltan correr</span>
+                <strong id="carrerasFaltanCorrer">0</strong>
+            </div>
+        </section>
+
+        <h3>Carreras finalizadas</h3>
+        <div id="tablaCarrerasFinalizadas"></div>
+
+        <h3>Proximas carreras</h3>
+        <div id="tablaProximasCarreras"></div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const fechaJornada = document.getElementById('fechaJornada');
+            const fechaJornadaInput = document.getElementById('fechaJornadaInput');
+            const totalApostado = document.getElementById('totalApostado');
+            const totalPagado = document.getElementById('totalPagado');
+            const comisiones = document.getElementById('comisiones');
+            const balanceGeneral = document.getElementById('balanceGeneral');
+            const carrerasTotales = document.getElementById('carrerasTotales');
+            const carrerasFinalizadas = document.getElementById('carrerasFinalizadas');
+            const carrerasFaltanCorrer = document.getElementById('carrerasFaltanCorrer');
+            const tablaCarrerasFinalizadas = document.getElementById('tablaCarrerasFinalizadas');
+            const tablaProximasCarreras = document.getElementById('tablaProximasCarreras');
+            const btnBuscarJornada = document.getElementById('btnBuscarJornada');
+            const btnActualizar = document.getElementById('btnActualizar');
+            const btnSalir = document.getElementById('btnSalir');
+
+            const vistaTablero = CommandDispatcher.registerView('TableroAdministrador', {
+                onException: async (msg) => await mostrarMensaje(msg),
+                onError: async (status, text) => await mostrarMensaje('Error ' + status + ': ' + text)
+            });
+
+            vistaTablero.handler('mostrarTableroAdministrador', (tablero) => {
+                fechaJornada.innerText = 'Jornada: ' + tablero.fechaJornada;
+                fechaJornadaInput.value = tablero.fechaJornada;
+                totalApostado.innerText = formatearMonto(tablero.totalApostado);
+                totalPagado.innerText = formatearMonto(tablero.totalPagado);
+                comisiones.innerText = formatearMonto(tablero.comisiones);
+                balanceGeneral.innerText = formatearMonto(tablero.balanceGeneral);
+                carrerasTotales.innerText = tablero.carrerasTotales;
+                carrerasFinalizadas.innerText = tablero.carrerasFinalizadas;
+                carrerasFaltanCorrer.innerText = tablero.carrerasFaltanCorrer;
+                tablaCarrerasFinalizadas.innerHTML = crearTablaCarrerasFinalizadas(tablero.carrerasFinalizadasDetalle);
+                tablaProximasCarreras.innerHTML = crearTablaProximasCarreras(tablero.proximasCarreras);
+            });
+
+            vistaTablero.handler('abrirGestionCarrera', (urlDestino) => {
+                window.location.href = '/' + urlDestino;
+            });
+
+            vistaTablero.handler('usuarioNoAutenticado', (urlDestino) => {
+                window.location.href = '/' + urlDestino;
+            });
+
+            vistaTablero.handler('mensaje', async (mensaje) => await mostrarMensaje(mensaje));
+
+            CommandDispatcher.startView(vistaTablero);
+
+            const cargarTablero = () => {
+                CommandDispatcher.submit('/admin/apuestas/tablero', {}, 'GET');
+            };
+
+            const cargarTableroPorFecha = () => {
+                const fecha = fechaJornadaInput.value;
+                if (!fecha) {
+                    mostrarMensaje('Debe seleccionar una fecha');
+                    return;
+                }
+                CommandDispatcher.submit('/admin/apuestas/tablero/jornada', { fecha }, 'GET');
+            };
+
+            btnActualizar.addEventListener('click', cargarTablero);
+            btnBuscarJornada.addEventListener('click', cargarTableroPorFecha);
+            btnSalir.addEventListener('click', () => CommandDispatcher.submit('/login-admin/logout', {}));
+
+            const refrescarTableroPorEvento = () => {
+                if (fechaJornadaInput.value) {
+                    cargarTableroPorFecha();
+                } else {
+                    cargarTablero();
+                }
+            };
+
+            cargarTablero();
+            const eventosApuestas = new EventSource('/apuestas/eventos');
+            eventosApuestas.addEventListener('apuestas', refrescarTableroPorEvento);
+            window.addEventListener('beforeunload', () => eventosApuestas.close());
+        });
+
+        function crearTablaCarrerasFinalizadas(carreras) {
+            if (!Array.isArray(carreras) || carreras.length === 0) {
+                return '<p>No hay carreras finalizadas.</p>';
+            }
+
+            let html = '<table><thead><tr>';
+            html += '<th>Nro.</th>';
+            html += '<th>Hora fin</th>';
+            html += '<th>Caballos</th>';
+            html += '<th>Total apostado</th>';
+            html += '<th>Total pagado</th>';
+            html += '<th>Caballo ganador</th>';
+            html += '<th>Dividendo final</th>';
+            html += '</tr></thead><tbody>';
+
+            carreras.forEach(carrera => {
+                html += '<tr>';
+                html += '<td>' + carrera.numero + '</td>';
+                html += '<td>' + (carrera.horaFin || '') + '</td>';
+                html += '<td>' + carrera.cantidadCaballos + '</td>';
+                html += '<td>' + formatearMonto(carrera.totalApostado) + '</td>';
+                html += '<td>' + formatearMonto(carrera.totalPagado) + '</td>';
+                html += '<td>' + (carrera.caballoGanador || '') + '</td>';
+                html += '<td>' + Number(carrera.dividendoFinal || 0).toFixed(2) + '</td>';
+                html += '</tr>';
+            });
+
+            html += '</tbody></table>';
+            return html;
+        }
+
+        function crearTablaProximasCarreras(carreras) {
+            if (!Array.isArray(carreras) || carreras.length === 0) {
+                return '<p>No hay proximas carreras.</p>';
+            }
+
+            let html = '<table><thead><tr>';
+            html += '<th>Nro.</th>';
+            html += '<th>Estado</th>';
+            html += '<th>Caballos</th>';
+            html += '<th>Total apostado</th>';
+            html += '<th>Apuestas</th>';
+            html += '<th>Accion</th>';
+            html += '</tr></thead><tbody>';
+
+            carreras.forEach(carrera => {
+                html += '<tr>';
+                html += '<td>' + carrera.numero + '</td>';
+                html += '<td>' + carrera.estado + '</td>';
+                html += '<td>' + carrera.cantidadCaballos + '</td>';
+                html += '<td>' + formatearMonto(carrera.totalApostado) + '</td>';
+                html += '<td>' + carrera.cantidadApuestas + '</td>';
+                html += '<td><button type="button" onclick="gestionarCarrera(' + carrera.numero + ')">Gestionar</button></td>';
+                html += '</tr>';
+            });
+
+            html += '</tbody></table>';
+            return html;
+        }
+
+        function gestionarCarrera(numero) {
+            CommandDispatcher.submit('/admin/apuestas/carreras/' + numero + '/gestionar', {}, 'POST');
+        }
+
+        function formatearMonto(valor) {
+            return '$' + Number(valor || 0).toLocaleString('es-UY');
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MalaPATA - Tablero jugador</title>
+    <script type="module" src="/CommandDispatcher.js"></script>
+    <style>
+        :root {
+            color-scheme: dark;
+            --bg: #0c1118;
+            --panel: #172131;
+            --panel-2: #111821;
+            --line: #263449;
+            --muted: #8fa0b5;
+            --text: #e8eef8;
+            --accent: #f4c430;
+            --ok: #35c46f;
+            --info: #2d78d8;
+            --danger: #d84a4a;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background: var(--bg);
+            color: var(--text);
+            font-family: Arial, Helvetica, sans-serif;
+        }
+
+        button {
+            border: 0;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 700;
+        }
+
+        .topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            min-height: 54px;
+            padding: 0 24px;
+            background: #111820;
+            border-bottom: 1px solid var(--line);
+        }
+
+        .brand {
+            color: var(--accent);
+            font-weight: 800;
+            letter-spacing: 0.2px;
+        }
+
+        .account {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        .balance-pill,
+        .avatar {
+            border-radius: 999px;
+            background: #202b3a;
+            padding: 7px 10px;
+        }
+
+        .balance-pill strong {
+            color: var(--ok);
+        }
+
+        .avatar {
+            width: 32px;
+            height: 32px;
+            display: grid;
+            place-items: center;
+            color: #111820;
+            background: var(--accent);
+            font-weight: 800;
+            padding: 0;
+        }
+
+        .logout {
+            color: var(--muted);
+            background: transparent;
+            border: 1px solid var(--line);
+            padding: 7px 12px;
+        }
+
+        .page {
+            width: min(1280px, calc(100% - 32px));
+            margin: 18px auto 28px;
+        }
+
+        .summary {
+            display: grid;
+            grid-template-columns: 1.4fr repeat(3, 1fr);
+            gap: 12px;
+            padding: 18px;
+            background: #11233a;
+            border: 1px solid #24415f;
+            border-radius: 8px;
+        }
+
+        .metric span {
+            display: block;
+            color: var(--muted);
+            font-size: 11px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.7px;
+        }
+
+        .metric strong {
+            display: block;
+            margin-top: 6px;
+            color: var(--ok);
+            font-size: 18px;
+        }
+
+        .section-title {
+            margin: 20px 0 12px;
+            font-size: 15px;
+            color: var(--text);
+        }
+
+        .race-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 14px;
+            align-items: start;
+        }
+
+        .race-card {
+            background: var(--panel);
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .race-head {
+            display: grid;
+            grid-template-columns: 34px 1fr;
+            gap: 10px;
+            align-items: center;
+            padding: 16px;
+        }
+
+        .race-number {
+            width: 30px;
+            height: 30px;
+            display: grid;
+            place-items: center;
+            color: #111820;
+            background: var(--accent);
+            border-radius: 999px;
+            font-weight: 800;
+        }
+
+        .race-name {
+            font-weight: 800;
+        }
+
+        .race-date {
+            margin-top: 3px;
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        .horse-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .horse-table th,
+        .horse-table td {
+            padding: 8px 10px;
+            border-top: 1px solid var(--line);
+            font-size: 12px;
+            text-align: left;
+        }
+
+        .horse-table th {
+            background: #202938;
+            color: var(--muted);
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: 0.7px;
+        }
+
+        .horse-number,
+        .dividend {
+            color: var(--accent);
+            font-weight: 800;
+        }
+
+        .bet-btn {
+            min-width: 70px;
+            color: #121923;
+            background: var(--accent);
+            padding: 6px 8px;
+            font-size: 11px;
+        }
+
+        .bet-types {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 16px;
+        }
+
+        .type-btn {
+            color: var(--muted);
+            background: #182131;
+            border: 1px solid var(--line);
+            padding: 8px 12px;
+        }
+
+        .type-btn.active {
+            color: #111820;
+            background: var(--accent);
+            border-color: var(--accent);
+        }
+
+        .bets-table-wrap {
+            overflow-x: auto;
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            background: var(--panel);
+        }
+
+        .bets-table {
+            width: 100%;
+            min-width: 980px;
+            border-collapse: collapse;
+        }
+
+        .bets-table th,
+        .bets-table td {
+            padding: 11px 12px;
+            border-bottom: 1px solid var(--line);
+            font-size: 12px;
+            text-align: left;
+        }
+
+        .bets-table th {
+            color: var(--muted);
+            background: #202938;
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: 0.7px;
+        }
+
+        .amount {
+            color: var(--accent);
+            font-weight: 800;
+        }
+
+        .paid {
+            color: var(--ok);
+            font-weight: 800;
+        }
+
+        .status {
+            display: inline-flex;
+            align-items: center;
+            min-height: 22px;
+            border-radius: 999px;
+            padding: 2px 8px;
+            font-size: 10px;
+            font-weight: 800;
+        }
+
+        .status.pending {
+            color: #dce9ff;
+            background: var(--info);
+        }
+
+        .status.done {
+            color: #dff7e8;
+            background: #1d7a45;
+        }
+
+        .empty {
+            padding: 18px;
+            color: var(--muted);
+        }
+
+        @media (max-width: 760px) {
+            .topbar,
+            .account {
+                align-items: flex-start;
+                flex-direction: column;
+            }
+
+            .topbar {
+                padding: 14px 16px;
+            }
+
+            .summary {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <script src="/utilesVista.js"></script>
+
+    <header class="topbar">
+        <div class="brand">MalaPATA</div>
+        <div class="account">
+            <span class="balance-pill">Saldo <strong id="saldoTop">$0</strong></span>
+            <span id="iniciales" class="avatar">--</span>
+            <strong id="nombreJugador">Jugador</strong>
+            <button class="logout" type="button" onclick="logout()">Cerrar sesion</button>
+        </div>
+    </header>
+
+    <main class="page">
+        <section class="summary">
+            <div class="metric">
+                <span>Jugador</span>
+                <strong id="jugadorResumen">-</strong>
+            </div>
+            <div class="metric">
+                <span>Saldo actual</span>
+                <strong id="saldoActual">$0</strong>
+            </div>
+            <div class="metric">
+                <span>Total apostado</span>
+                <strong id="totalApostado">$0</strong>
+            </div>
+            <div class="metric">
+                <span>Total ganado</span>
+                <strong id="totalGanado">$0</strong>
+            </div>
+        </section>
+
+        <h2 class="section-title">Carreras disponibles para apostar</h2>
+        <section id="carrerasDisponibles" class="race-grid"></section>
+
+        <h2 class="section-title">Tipos de apuesta disponibles</h2>
+        <div class="bet-types">
+            <button class="type-btn active" type="button" data-tipo="Simple">Simple</button>
+            <button class="type-btn" type="button" data-tipo="Triple">Triple</button>
+            <button class="type-btn" type="button" data-tipo="Super">Super</button>
+        </div>
+
+        <h2 class="section-title">Mis apuestas</h2>
+        <section class="bets-table-wrap">
+            <table class="bets-table">
+                <thead>
+                    <tr>
+                        <th>Fecha</th>
+                        <th>Nro. carrera</th>
+                        <th>Carrera</th>
+                        <th>Nro. caballo</th>
+                        <th>Caballo</th>
+                        <th>Monto apostado</th>
+                        <th>Tipo</th>
+                        <th>Dividendo final</th>
+                        <th>Monto cobrado</th>
+                        <th>Estado</th>
+                    </tr>
+                </thead>
+                <tbody id="misApuestas"></tbody>
+            </table>
+        </section>
+    </main>
+
+    <script>
+        let tipoSeleccionado = 'Simple';
+
+        document.addEventListener('DOMContentLoaded', function () {
+            document.querySelectorAll('.type-btn').forEach((boton) => {
+                boton.addEventListener('click', () => {
+                    document.querySelectorAll('.type-btn').forEach((btn) => btn.classList.remove('active'));
+                    boton.classList.add('active');
+                    tipoSeleccionado = boton.dataset.tipo;
+                });
+            });
+
+            const vistaTablero = CommandDispatcher.registerView('TableroJugador', {
+                onException: async (msg) => await mostrarMensaje(msg),
+                onError: async (status, text) => await mostrarMensaje('Error ' + status + ': ' + text)
+            });
+
+            vistaTablero.handler('mostrarTableroUsuario', mostrarTablero);
+            vistaTablero.handler('apuestaPreparada', (urlDestino) => window.location.href = '/' + urlDestino);
+            vistaTablero.handler('usuarioNoAutenticado', (urlDestino) => window.location.href = '/' + urlDestino);
+
+            CommandDispatcher.startView(vistaTablero);
+            cargarTablero();
+            const eventosApuestas = new EventSource('/apuestas/eventos');
+            eventosApuestas.addEventListener('apuestas', cargarTablero);
+            window.addEventListener('beforeunload', () => eventosApuestas.close());
+        });
+
+        function cargarTablero() {
+            CommandDispatcher.submit('/jugador/apuestas/tablero', {}, 'GET');
+        }
+
+        function mostrarTablero(tablero) {
+            document.getElementById('saldoTop').textContent = formatearMonto(tablero.saldoActual);
+            document.getElementById('iniciales').textContent = tablero.iniciales || '--';
+            document.getElementById('nombreJugador').textContent = tablero.nombreJugador;
+            document.getElementById('jugadorResumen').textContent = tablero.nombreJugador;
+            document.getElementById('saldoActual').textContent = formatearMonto(tablero.saldoActual);
+            document.getElementById('totalApostado').textContent = formatearMonto(tablero.totalApostado);
+            document.getElementById('totalGanado').textContent = formatearMonto(tablero.totalGanado);
+            document.getElementById('carrerasDisponibles').innerHTML = crearCarreras(tablero.carrerasDisponibles || []);
+            document.getElementById('misApuestas').innerHTML = crearApuestas(tablero.misApuestas || []);
+        }
+
+        function crearCarreras(carreras) {
+            if (carreras.length === 0) {
+                return '<p class="empty">No hay carreras disponibles.</p>';
+            }
+
+            return carreras.map((carrera) => `
+                <article class="race-card">
+                    <div class="race-head">
+                        <span class="race-number">${carrera.numero}</span>
+                        <div>
+                            <div class="race-name">${escapar(carrera.nombre)}</div>
+                            <div class="race-date">${formatearFecha(carrera.fecha)}</div>
+                        </div>
+                    </div>
+                    <table class="horse-table">
+                        <thead>
+                            <tr>
+                                <th>Nro.</th>
+                                <th>Caballo</th>
+                                <th>Dividendo</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${(carrera.caballos || []).map((caballo) => `
+                                <tr>
+                                    <td class="horse-number">${caballo.numero}</td>
+                                    <td>${escapar(caballo.nombre)}</td>
+                                    <td class="dividend">${formatearDividendo(caballo.dividendoActual)}</td>
+                                    <td>
+                                        <button class="bet-btn" type="button"
+                                            onclick="prepararApuesta(${carrera.numero}, ${caballo.numero})">
+                                            Apostar
+                                        </button>
+                                    </td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                </article>
+            `).join('');
+        }
+
+        function crearApuestas(apuestas) {
+            if (apuestas.length === 0) {
+                return '<tr><td colspan="10" class="empty">Todavia no tenes apuestas.</td></tr>';
+            }
+
+            return apuestas.map((apuesta) => `
+                <tr>
+                    <td>${formatearFecha(apuesta.fecha)}</td>
+                    <td>${apuesta.numeroCarrera}</td>
+                    <td>${escapar(apuesta.nombreCarrera)}</td>
+                    <td>${apuesta.numeroCaballo}</td>
+                    <td>${escapar(apuesta.nombreCaballo)}</td>
+                    <td class="amount">${formatearMonto(apuesta.montoApostado)}</td>
+                    <td>${escapar(apuesta.tipoApuesta)}</td>
+                    <td>${Number(apuesta.dividendoFinal || 0).toFixed(2)}</td>
+                    <td class="paid">${formatearMonto(apuesta.montoCobrado)}</td>
+                    <td><span class="status ${apuesta.estado === 'FINALIZADA' ? 'done' : 'pending'}">${escapar(apuesta.estado)}</span></td>
+                </tr>
+            `).join('');
+        }
+
+        function prepararApuesta(nroCarrera, nroCaballo) {
+            const montoIngresado = prompt('Monto a apostar:', '1500');
+            if (montoIngresado === null) {
+                return;
+            }
+
+            const monto = Number(String(montoIngresado).replace(',', '.'));
+            if (!Number.isFinite(monto) || monto <= 0) {
+                mostrarMensaje('Ingrese un monto valido');
+                return;
+            }
+
+            CommandDispatcher.submit('/jugador/apuestas/preparar', {
+                nroCarrera,
+                nroCaballo,
+                monto,
+                tipoApuesta: tipoSeleccionado
+            });
+        }
+
+        function logout() {
+            CommandDispatcher.submit('/login-jugador/logout', {});
+        }
+
+        function formatearMonto(valor) {
+            return '$' + Number(valor || 0).toLocaleString('es-UY');
+        }
+
+        function formatearDividendo(valor) {
+            const numero = Number(valor || 0);
+            return numero > 1 ? numero.toFixed(2) : 'S/E';
+        }
+
+        function formatearFecha(valor) {
+            if (!valor) {
+                return '';
+            }
+            const partes = String(valor).split('-');
+            return partes.length === 3 ? partes[2] + '/' + partes[1] + '/' + partes[0] : valor;
+        }
+
+        function escapar(valor) {
+            return String(valor ?? '')
+                .replaceAll('&', '&amp;')
+                .replaceAll('<', '&lt;')
+                .replaceAll('>', '&gt;')
+                .replaceAll('"', '&quot;')
+                .replaceAll("'", '&#039;');
+        }
+
+    </script>
+</body>
+</html>
